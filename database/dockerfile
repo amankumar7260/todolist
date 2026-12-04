@@ -1,0 +1,5 @@
+# Official MongoDB image
+FROM mongo:8
+
+# MongoDB default port
+EXPOSE 27017
