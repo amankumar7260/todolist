@@ -1,42 +1,55 @@
 
-name: TodoList Docker Application
+services:
+  backend:
+    build:
+      context: ./backend/todolist
+      dockerfile: dockerfile
+    container_name: nestjs-backend
+    ports:
+      - "3001:4000"
+    env_file:
+      - ./backend/todolist/.env
+    environment:
+      CORS_ORIGIN: http://localhost:4000
+      MONGO_URI: mongodb://admin:password@mongodb:27017/todoapp?authSource=admin
+    depends_on:
+      - mongodb
+    networks:
+      - app-network
+    restart: unless-stopped
 
-on:
-  push:
-    branches:
-      - main
-  workflow_dispatch:
+  frontend:
+    build:
+      context: ./frontend/my-app
+      dockerfile: dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3001
+    container_name: nextjs-frontend
+    ports:
+      - "4000:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
 
-jobs:
-  run-docker:
-    runs-on: ubuntu-latest
+  mongodb:
+    build:
+      context: ./database
+      dockerfile: Dockerfile
+    container_name: mongodb-container
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
+    ports:
+      - "127.0.0.1:27018:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - app-network
+    restart: unless-stopped
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+volumes:
+  mongodb_data:
 
-      - name: Check Docker
-        run: docker --version
-
-      - name: Check Docker Compose
-        run: docker compose version
-
-      - name: Validate Compose file
-        run: docker compose config
-
-      - name: Build Docker images
-        run: docker compose build
-
-      - name: Run containers
-        run: docker compose up -d
-
-      - name: Check containers
-        run: docker compose ps -a
-
-      - name: Check application logs
-        if: always()
-        run: docker compose logs --no-color
-
-      - name: Stop containers
-        if: always()
-        run: docker compose down
+networks:
+  app-network:
+    driver: bridge
